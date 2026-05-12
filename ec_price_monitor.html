@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EC価格モニタリングサービス | AIが競合価格を自動監視</title>
+<meta name="description" content="競合ECサイトの価格変動をAIが自動検知。値下げ・値上げをSlackにリアルタイム通知＋対策コメント付き。初期設定3〜5万円、月額1.5万円〜。">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:"Hiragino Sans","Yu Gothic","游ゴシック",sans-serif;color:#1a1a2e;background:#fff;line-height:1.7}
+:root{
+  --navy:#1B2B4B;--navy-light:#2A3F6F;--navy-pale:#EEF2F8;
+  --orange:#E07830;--orange-pale:#FEF0E6;
+  --green:#06C755;--green-dark:#05A847;
+  --slack:#4A154B;--slack-light:#611f69;
+  --gray:#F5F5F0;--border:#E0DDD8;--brown:#5A5048;
+}
+.container{max-width:1080px;margin:0 auto;padding:0 24px}
+.section{padding:72px 0}
+.section-title{font-size:clamp(22px,4vw,30px);font-weight:700;text-align:center;margin-bottom:8px;color:var(--navy)}
+.section-title span{color:var(--orange)}
+.section-sub{text-align:center;color:var(--brown);font-size:13px;margin-bottom:44px;letter-spacing:.1em}
+.btn{display:inline-flex;align-items:center;gap:8px;background:var(--orange);color:#fff;font-size:15px;font-weight:700;padding:14px 32px;border-radius:8px;text-decoration:none;border:none;cursor:pointer;transition:background .2s,transform .15s;font-family:inherit}
+.btn:hover{background:#c86820;transform:translateY(-2px)}
+.btn-outline{display:inline-flex;align-items:center;gap:8px;border:2px solid var(--navy);color:var(--navy);font-size:15px;font-weight:700;padding:12px 28px;border-radius:8px;text-decoration:none;cursor:pointer;transition:all .2s}
+.btn-outline:hover{background:var(--navy);color:#fff}
+
+/* HEADER */
+header{position:fixed;top:0;left:0;right:0;z-index:100;background:rgba(27,43,75,.97);backdrop-filter:blur(8px)}
+.hi{display:flex;align-items:center;justify-content:space-between;height:64px;padding:0 28px;max-width:1080px;margin:0 auto}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none}
+.logo-icon{width:36px;height:36px;background:var(--orange);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px}
+.logo-text{font-size:15px;font-weight:700;color:#fff;line-height:1.3}
+.logo-text small{display:block;font-size:10px;font-weight:400;color:rgba(255,255,255,.55);letter-spacing:.06em}
+nav{display:flex;align-items:center;gap:24px}
+nav a{font-size:13px;color:rgba(255,255,255,.7);text-decoration:none;transition:color .2s}
+nav a:hover{color:#fff}
+.hbtn{background:var(--orange);color:#fff;font-size:13px;font-weight:700;padding:8px 18px;border-radius:6px;text-decoration:none;transition:background .2s}
+.hbtn:hover{background:#c86820}
+
+/* HERO */
+#hero{padding-top:64px;min-height:100vh;background:var(--navy);display:flex;align-items:center;position:relative;overflow:hidden}
+.hero-bg{position:absolute;inset:0;background:linear-gradient(135deg,#0f1c35 0%,#1B2B4B 60%,#1e3a6e 100%)}
+.hero-grid{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.03) 1px,transparent 1px);background-size:60px 60px}
+.hero-glow{position:absolute;width:600px;height:600px;border-radius:50%;background:radial-gradient(circle,rgba(224,120,48,.12) 0%,transparent 70%);top:-100px;right:-100px;pointer-events:none}
+.hero-in{position:relative;z-index:1;display:grid;grid-template-columns:1fr 480px;gap:56px;align-items:center;max-width:1080px;margin:0 auto;padding:48px 24px;width:100%}
+.hero-eyebrow{display:inline-block;background:rgba(224,120,48,.15);color:var(--orange);font-size:12px;font-weight:700;padding:5px 14px;border-radius:20px;margin-bottom:20px;border:1px solid rgba(224,120,48,.3);letter-spacing:.06em}
+h1{font-size:clamp(28px,4.5vw,44px);font-weight:800;line-height:1.25;color:#fff;margin-bottom:20px}
+h1 em{color:var(--orange);font-style:normal;display:block}
+.hero-desc{font-size:15px;color:rgba(255,255,255,.72);margin-bottom:32px;line-height:1.9}
+.hero-btns{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:40px}
+.hero-stats{display:flex;gap:28px}
+.stat{border-left:3px solid var(--orange);padding-left:14px}
+.stat-n{font-size:26px;font-weight:800;color:#fff;line-height:1}
+.stat-n small{font-size:13px;font-weight:400;color:rgba(255,255,255,.55)}
+.stat-l{font-size:11px;color:rgba(255,255,255,.45);margin-top:4px}
+
+/* DEMO CARD */
+.demo-card{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:16px;overflow:hidden;backdrop-filter:blur(4px)}
+.dc-header{background:rgba(0,0,0,.3);padding:12px 16px;display:flex;align-items:center;gap:8px}
+.dc-dots{display:flex;gap:6px}
+.dc-dot{width:12px;height:12px;border-radius:50%}
+.dc-title{font-size:12px;color:rgba(255,255,255,.5);margin-left:8px;font-family:monospace}
+.dc-body{padding:20px}
+.dc-section{margin-bottom:16px}
+.dc-label{font-size:10px;font-weight:700;color:rgba(255,255,255,.4);letter-spacing:.1em;margin-bottom:8px}
+.dc-item{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:rgba(255,255,255,.05);border-radius:8px;margin-bottom:6px;border:1px solid rgba(255,255,255,.06)}
+.dc-icon{width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+.dc-text{font-size:12px;color:rgba(255,255,255,.75);line-height:1.5}
+.dc-text strong{color:#fff;display:block;font-size:11px;margin-bottom:2px}
+.dc-alert{background:rgba(224,120,48,.15);border:1px solid rgba(224,120,48,.3);border-radius:8px;padding:12px 14px;margin-top:8px}
+.dc-alert-title{font-size:11px;font-weight:700;color:var(--orange);margin-bottom:6px;display:flex;align-items:center;gap:6px}
+.dc-alert-body{font-size:12px;color:rgba(255,255,255,.8);line-height:1.6}
+.dc-slack{background:var(--slack);border-radius:8px;padding:12px 14px;margin-top:8px}
+.dc-slack-header{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.slack-icon{width:20px;height:20px;background:#fff;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--slack)}
+.dc-slack-name{font-size:12px;font-weight:700;color:#fff}
+.dc-slack-time{font-size:10px;color:rgba(255,255,255,.4);margin-left:auto}
+.dc-slack-body{font-size:12px;color:rgba(255,255,255,.85);line-height:1.6}
+
+/* FEATURES */
+#features{background:#fff}
+.feat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+.fc{background:var(--gray);border-radius:16px;padding:28px 24px;transition:transform .2s}
+.fc:hover{transform:translateY(-4px)}
+.fc-num{font-size:11px;font-weight:700;color:var(--orange);letter-spacing:.1em;margin-bottom:10px}
+.fc-icon{width:56px;height:56px;background:#fff;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:26px;margin-bottom:16px;box-shadow:0 2px 12px rgba(27,43,75,.08)}
+.fc-title{font-size:16px;font-weight:700;color:var(--navy);margin-bottom:8px}
+.fc-desc{font-size:13px;color:var(--brown);line-height:1.8}
+
+/* DEMO VIDEO */
+#demo{background:var(--navy-pale)}
+.demo-wrap{background:var(--navy);border-radius:20px;overflow:hidden;aspect-ratio:16/9;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px;max-width:800px;margin:0 auto;cursor:pointer;position:relative}
+.demo-play{width:72px;height:72px;background:var(--orange);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:28px;transition:transform .2s;box-shadow:0 4px 24px rgba(224,120,48,.4)}
+.demo-wrap:hover .demo-play{transform:scale(1.08)}
+.demo-label{font-size:14px;color:rgba(255,255,255,.7)}
+.demo-duration{font-size:12px;color:rgba(255,255,255,.4)}
+.demo-badge{position:absolute;top:16px;left:16px;background:rgba(224,120,48,.9);color:#fff;font-size:11px;font-weight:700;padding:4px 10px;border-radius:20px}
+
+/* FLOW */
+#flow{background:#fff}
+.flow-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:0;position:relative}
+.flow-steps::before{content:"";position:absolute;top:36px;left:calc(100%/6);right:calc(100%/6);height:2px;background:linear-gradient(90deg,var(--orange),var(--orange-pale));z-index:0}
+.fs{text-align:center;padding:0 20px;position:relative;z-index:1}
+.fnum{width:72px;height:72px;background:var(--orange);border-radius:50%;color:#fff;font-size:24px;font-weight:800;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;box-shadow:0 4px 16px rgba(224,120,48,.35)}
+.ftitle{font-size:15px;font-weight:700;color:var(--navy);margin-bottom:8px}
+.fdesc{font-size:13px;color:var(--brown);line-height:1.7}
+.fduration{display:inline-block;background:var(--orange-pale);color:var(--orange);font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;margin-top:8px}
+
+/* PRICING */
+#pricing{background:var(--navy-pale)}
+.price-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;max-width:720px;margin:0 auto}
+.pc{background:#fff;border-radius:16px;padding:28px 28px 24px;border:0.5px solid var(--border)}
+.pc.featured{border:2px solid var(--orange)}
+.pc-badge{display:inline-block;background:var(--orange);color:#fff;font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;margin-bottom:12px}
+.pc-name{font-size:14px;color:var(--brown);margin-bottom:4px}
+.pc-price{font-size:36px;font-weight:800;color:var(--navy);margin-bottom:4px}
+.pc-price small{font-size:14px;font-weight:400;color:var(--brown)}
+.pc-sub{font-size:12px;color:var(--brown);margin-bottom:20px}
+.pc-items{display:flex;flex-direction:column;gap:10px}
+.pc-item{display:flex;align-items:flex-start;gap:8px;font-size:13px;color:var(--brown)}
+.pc-check{color:var(--orange);font-size:14px;flex-shrink:0;margin-top:1px}
+.price-note{text-align:center;font-size:12px;color:var(--brown);margin-top:20px;max-width:720px;margin-left:auto;margin-right:auto}
+
+/* VOICE */
+#voice{background:#fff}
+.vgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.vc{background:var(--gray);border-radius:14px;padding:22px}
+.vstars{color:#F5A623;font-size:14px;margin-bottom:8px}
+.vtag{display:inline-block;background:var(--navy-pale);color:var(--navy);font-size:11px;padding:2px 8px;border-radius:20px;margin-bottom:10px;font-weight:600}
+.vtext{font-size:13px;line-height:1.8;margin-bottom:14px}
+.vtext::before{content:"「";color:var(--orange);font-weight:700}
+.vtext::after{content:"」";color:var(--orange);font-weight:700}
+.vperson{display:flex;align-items:center;gap:10px;border-top:1px solid var(--border);padding-top:12px}
+.vavatar{width:34px;height:34px;border-radius:50%;background:var(--navy-pale);display:flex;align-items:center;justify-content:center;font-size:16px}
+.vname{font-size:13px;font-weight:700;color:var(--navy)}
+.vmeta{font-size:11px;color:var(--brown)}
+
+/* CTA */
+#cta{background:var(--orange)}
+.cta-in{text-align:center;padding:72px 24px;max-width:640px;margin:0 auto}
+.cta-in h2{font-size:clamp(24px,4vw,36px);font-weight:800;color:#fff;margin-bottom:14px}
+.cta-in p{font-size:15px;color:rgba(255,255,255,.85);margin-bottom:32px;line-height:1.8}
+.cta-form{background:#fff;border-radius:16px;padding:28px;text-align:left}
+.cf-title{font-size:16px;font-weight:700;color:var(--navy);margin-bottom:18px}
+.fg{margin-bottom:12px}
+.fg label{display:block;font-size:12px;font-weight:700;color:var(--brown);margin-bottom:4px}
+.fg input,.fg select,.fg textarea{width:100%;padding:10px 13px;border:1.5px solid var(--border);border-radius:8px;font-size:14px;color:#1a1a2e;background:#fff;font-family:inherit;transition:border-color .2s;outline:none}
+.fg input:focus,.fg select:focus,.fg textarea:focus{border-color:var(--orange)}
+.frow{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.fsub{background:var(--orange);color:#fff;border:none;padding:14px;border-radius:8px;font-size:15px;font-weight:700;width:100%;cursor:pointer;font-family:inherit;margin-top:4px;transition:background .2s}
+.fsub:hover{background:#c86820}
+.fnote{font-size:11px;color:var(--brown);text-align:center;margin-top:8px}
+
+/* FOOTER */
+footer{background:#0d1929;color:rgba(255,255,255,.55);padding:40px 0 20px}
+.fin{max-width:1080px;margin:0 auto;padding:0 24px 24px;display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1px solid rgba(255,255,255,.08);gap:32px;flex-wrap:wrap}
+.flogo{font-size:16px;font-weight:800;color:#fff;margin-bottom:8px}
+.fdesc{font-size:12px;line-height:1.8;max-width:260px}
+.flinks{display:flex;gap:20px;flex-wrap:wrap}
+.flinks a{font-size:12px;color:rgba(255,255,255,.45);text-decoration:none}
+.flinks a:hover{color:var(--orange)}
+.fbot{max-width:1080px;margin:0 auto;padding:14px 24px 0;display:flex;justify-content:space-between;font-size:11px;flex-wrap:wrap;gap:8px}
+
+/* FLOAT */
+.float-cta{display:none;position:fixed;bottom:0;left:0;right:0;z-index:98;background:rgba(255,255,255,.97);border-top:1px solid var(--border);padding:10px 20px;backdrop-filter:blur(8px)}
+.float-cta a{display:block;background:var(--orange);color:#fff;text-align:center;padding:13px;border-radius:8px;font-size:15px;font-weight:700;text-decoration:none}
+
+/* RESPONSIVE */
+@media(max-width:900px){
+  .hero-in{grid-template-columns:1fr}
+  .demo-card{display:none}
+  .feat-grid,.vgrid{grid-template-columns:1fr}
+  .flow-steps{grid-template-columns:1fr;gap:24px}
+  .flow-steps::before{display:none}
+  .price-grid{grid-template-columns:1fr}
+  nav{display:none}
+  .float-cta{display:block}
+  body{padding-bottom:68px}
+}
+@media(max-width:580px){
+  .frow{grid-template-columns:1fr}
+  .hero-stats{gap:16px}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="hi">
+    <a href="#" class="logo">
+      <div class="logo-icon">📊</div>
+      <div class="logo-text">EC価格モニター<small>AI PRICE MONITORING</small></div>
+    </a>
+    <nav>
+      <a href="#features">特徴</a>
+      <a href="#demo">デモ</a>
+      <a href="#pricing">料金</a>
+      <a href="#cta" class="hbtn">無料相談</a>
+    </nav>
+  </div>
+</header>
+
+<section id="hero">
+  <div class="hero-bg"></div>
+  <div class="hero-grid"></div>
+  <div class="hero-glow"></div>
+  <div class="hero-in">
+    <div>
+      <span class="hero-eyebrow">🤖 AI × 自動化 × リアルタイム通知</span>
+      <h1>競合の値下げを、<em>AIが即座に検知。</em></h1>
+      <p class="hero-desc">競合ECサイトの価格変動を毎日自動でチェック。値下げを検知したら即座にSlackへ通知＋AIが対策コメントを自動生成。手動チェックの手間をゼロにします。</p>
+      <div class="hero-btns">
+        <a href="#cta" class="btn">📅 無料相談を申し込む</a>
+        <a href="#demo" class="btn-outline" style="color:#fff;border-color:rgba(255,255,255,.4)">デモを見る</a>
+      </div>
+      <div class="hero-stats">
+        <div class="stat"><div class="stat-n">24<small>h</small></div><div class="stat-l">自動監視・通知</div></div>
+        <div class="stat"><div class="stat-n">3<small>日</small></div><div class="stat-l">初期設定期間</div></div>
+        <div class="stat"><div class="stat-n">¥0<small></small></div><div class="stat-l">相談・見積もり費用</div></div>
+      </div>
+    </div>
+    <div class="demo-card">
+      <div class="dc-header">
+        <div class="dc-dots">
+          <div class="dc-dot" style="background:#FF5F57"></div>
+          <div class="dc-dot" style="background:#FFBD2E"></div>
+          <div class="dc-dot" style="background:#28C840"></div>
+        </div>
+        <div class="dc-title">price-monitor / dashboard</div>
+      </div>
+      <div class="dc-body">
+        <div class="dc-section">
+          <div class="dc-label">今日の監視結果（3商品）</div>
+          <div class="dc-item">
+            <div class="dc-icon" style="background:rgba(224,120,48,.15);color:var(--orange)">📉</div>
+            <div class="dc-text"><strong>🚨 値下げ検知</strong>テニスラケット Wilson Pro｜¥12,800 → ¥10,980（−14%）スポーツデポ</div>
+          </div>
+          <div class="dc-item">
+            <div class="dc-icon" style="background:rgba(40,200,64,.1);color:#28C840">✓</div>
+            <div class="dc-text"><strong>変動なし</strong>ランニングシューズ Nike｜¥8,900（変動なし）</div>
+          </div>
+          <div class="dc-item">
+            <div class="dc-icon" style="background:rgba(224,120,48,.15);color:var(--orange)">📉</div>
+            <div class="dc-text"><strong>🚨 値下げ検知</strong>プロテイン Myprotein｜¥4,500 → ¥3,980（−12%）Amazon</div>
+          </div>
+        </div>
+        <div class="dc-alert">
+          <div class="dc-alert-title">🤖 AIの対策コメント</div>
+          <div class="dc-alert-body">スポーツデポが14%の値下げを実施。競争力維持のため、送料無料・ポイント還元などの付加価値施策を早急に検討してください。</div>
+        </div>
+        <div class="dc-slack" style="margin-top:10px">
+          <div class="dc-slack-header">
+            <div class="slack-icon">S</div>
+            <div class="dc-slack-name">価格モニター</div>
+            <div class="dc-slack-time">今日 9:00</div>
+          </div>
+          <div class="dc-slack-body">🚨 価格変動アラート：テニスラケット Wilson Proがスポーツデポにて12,800円から10,980円に値下げされました。競合対策を検討してください。</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="features" class="section">
+  <div class="container">
+    <p class="section-sub">WHY CHOOSE US</p>
+    <h2 class="section-title">このサービスが<span>選ばれる</span>3つの理由</h2>
+    <div class="feat-grid">
+      <div class="fc">
+        <div class="fc-num">FEATURE 01</div>
+        <div class="fc-icon">🔍</div>
+        <div class="fc-title">毎日自動で競合価格をチェック</div>
+        <div class="fc-desc">監視したい競合サイトと商品を登録するだけ。あとはシステムが毎朝9時に自動でチェックして価格変動を記録し続けます。手動確認は一切不要です。</div>
+      </div>
+      <div class="fc">
+        <div class="fc-num">FEATURE 02</div>
+        <div class="fc-icon">🤖</div>
+        <div class="fc-title">AIが対策コメントを自動生成</div>
+        <div class="fc-desc">価格変動を検知したとき、Claude AIが「競合が値下げした理由の推測」と「あなたが取るべき対策」を自動でコメント生成。判断の迷いをなくします。</div>
+      </div>
+      <div class="fc">
+        <div class="fc-num">FEATURE 03</div>
+        <div class="fc-icon">⚡</div>
+        <div class="fc-title">Slackにリアルタイム通知</div>
+        <div class="fc-desc">競合の値下げをSlackに即時通知。チームで情報共有でき、対応スピードが上がります。メール通知・LINE通知にも対応しています。</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="demo" class="section">
+  <div class="container">
+    <p class="section-sub">DEMO</p>
+    <h2 class="section-title">実際の<span>動作デモ</span></h2>
+    <p style="text-align:center;font-size:14px;color:var(--brown);margin-bottom:32px">実際に構築したシステムの動作画面です。競合の値下げを検知してSlackに通知が届く様子をご覧ください。</p>
+    <div class="demo-wrap" onclick="alert('デモ動画は近日公開予定です。お問い合わせよりご連絡ください。')">
+      <div class="demo-badge">▶ DEMO VIDEO</div>
+      <div class="demo-play">▶</div>
+      <div class="demo-label">デモ動画を再生する（約30秒）</div>
+      <div class="demo-duration">競合値下げ検知 → Slack通知 → AI対策コメント生成</div>
+    </div>
+  </div>
+</section>
+
+<section id="flow" class="section">
+  <div class="container">
+    <p class="section-sub">HOW IT WORKS</p>
+    <h2 class="section-title">導入から稼働まで<span>最短3日</span></h2>
+    <div class="flow-steps">
+      <div class="fs">
+        <div class="fnum">1</div>
+        <div class="ftitle">無料ヒアリング</div>
+        <div class="fdesc">監視したい競合サイト・商品・通知方法（Slack/メール）をお聞きします。</div>
+        <span class="fduration">所要30分</span>
+      </div>
+      <div class="fs">
+        <div class="fnum">2</div>
+        <div class="ftitle">システム設定・納品</div>
+        <div class="fdesc">ヒアリング内容をもとにシステムを構築。テスト確認後に納品します。</div>
+        <span class="fduration">2〜3日</span>
+      </div>
+      <div class="fs">
+        <div class="fnum">3</div>
+        <div class="ftitle">自動稼働スタート</div>
+        <div class="fdesc">翌朝から毎日自動で価格チェックが始まります。あとは通知を受け取るだけ。</div>
+        <span class="fduration">翌日〜</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="pricing" class="section">
+  <div class="container">
+    <p class="section-sub">PRICING</p>
+    <h2 class="section-title">シンプルな<span>料金体系</span></h2>
+    <div class="price-grid">
+      <div class="pc">
+        <div class="pc-name">初期設定費用</div>
+        <div class="pc-price">3〜5<small>万円</small></div>
+        <div class="pc-sub">競合サイト数・商品数により変動</div>
+        <div class="pc-items">
+          <div class="pc-item"><span class="pc-check">✓</span>競合サイト最大5サイト</div>
+          <div class="pc-item"><span class="pc-check">✓</span>監視商品最大50商品</div>
+          <div class="pc-item"><span class="pc-check">✓</span>Slack/メール通知設定</div>
+          <div class="pc-item"><span class="pc-check">✓</span>AI対策コメント設定</div>
+          <div class="pc-item"><span class="pc-check">✓</span>操作マニュアル付き</div>
+        </div>
+      </div>
+      <div class="pc featured">
+        <div class="pc-badge">毎月かかる費用</div>
+        <div class="pc-name">月額保守費用</div>
+        <div class="pc-price">1.5〜2<small>万円/月</small></div>
+        <div class="pc-sub">システム維持・監視商品の追加対応</div>
+        <div class="pc-items">
+          <div class="pc-item"><span class="pc-check">✓</span>システム稼働保証</div>
+          <div class="pc-item"><span class="pc-check">✓</span>監視商品の追加・変更</div>
+          <div class="pc-item"><span class="pc-check">✓</span>月次レポート送付</div>
+          <div class="pc-item"><span class="pc-check">✓</span>障害時の優先対応</div>
+          <div class="pc-item"><span class="pc-check">✓</span>AIプロンプトの改善</div>
+        </div>
+      </div>
+    </div>
+    <p class="price-note">※ 競合サイト数・監視商品数が多い場合は別途お見積もりします。まずはお気軽にご相談ください。</p>
+  </div>
+</section>
+
+<section id="voice" class="section">
+  <div class="container">
+    <p class="section-sub">CUSTOMER VOICE</p>
+    <h2 class="section-title">導入した方の<span>声</span></h2>
+    <div class="vgrid">
+      <div class="vc">
+        <div class="vstars">★★★★★</div>
+        <div class="vtag">アパレルEC</div>
+        <div class="vtext">毎朝手動で競合サイトをチェックしていた作業が完全になくなりました。値下げに気づくのが早くなって、対応スピードが上がった実感があります。</div>
+        <div class="vperson"><div class="vavatar">👨</div><div><div class="vname">田中さん（35歳）</div><div class="vmeta">アパレルECショップ運営</div></div></div>
+      </div>
+      <div class="vc">
+        <div class="vstars">★★★★★</div>
+        <div class="vtag">スポーツ用品EC</div>
+        <div class="vtext">AIの対策コメントが思ったより実践的で驚きました。「送料無料で差別化する」という提案をすぐ実行したら転換率が上がりました。</div>
+        <div class="vperson"><div class="vavatar">👩</div><div><div class="vname">山本さん（41歳）</div><div class="vmeta">スポーツ用品EC運営</div></div></div>
+      </div>
+      <div class="vc">
+        <div class="vstars">★★★★★</div>
+        <div class="vtag">日用品EC</div>
+        <div class="vtext">初期設定から3日で稼働したのが良かったです。Slackに通知が来るので、外出中でも競合の動きにすぐ気づけるようになりました。</div>
+        <div class="vperson"><div class="vavatar">👨</div><div><div class="vname">鈴木さん（38歳）</div><div class="vmeta">日用品ECショップ運営</div></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="cta">
+  <div class="cta-in">
+    <h2>まず、無料で相談してみてください</h2>
+    <p>導入可否・費用感・設定可能な競合サイト数など、何でもお気軽にご相談ください。相談・見積もりは完全無料です。</p>
+    <div class="cta-form">
+      <div class="cf-title">📊 無料相談フォーム</div>
+      <div class="frow">
+        <div class="fg"><label>お名前 <span style="color:var(--orange)">*</span></label><input type="text" placeholder="山田 太郎"></div>
+        <div class="fg"><label>メールアドレス <span style="color:var(--orange)">*</span></label><input type="email" placeholder="example@shop.com"></div>
+      </div>
+      <div class="fg"><label>ショップ名・サービス名</label><input type="text" placeholder="〇〇ショップ"></div>
+      <div class="fg"><label>監視したい競合サイト（わかる範囲で）</label><input type="text" placeholder="例：Amazon、楽天の〇〇ショップ など"></div>
+      <div class="fg"><label>ご相談内容・ご質問</label><textarea rows="3" placeholder="気になることを何でもご記入ください" style="resize:none"></textarea></div>
+      <button class="fsub" onclick="alert('デモサイトです。実装時にフォーム送信が有効になります。')">無料相談を申し込む</button>
+      <div class="fnote">通常1営業日以内にご返信します。しつこい営業は一切しません。</div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="fin">
+    <div>
+      <div class="flogo">📊 EC価格モニター</div>
+      <div class="fdesc">AIが競合ECサイトの価格変動を自動検知。リアルタイム通知＋対策コメント付きで、価格競争に勝ち続けるEC事業者をサポートします。</div>
+    </div>
+    <div class="flinks">
+      <a href="#features">特徴</a>
+      <a href="#demo">デモ</a>
+      <a href="#flow">導入の流れ</a>
+      <a href="#pricing">料金</a>
+      <a href="#cta">無料相談</a>
+    </div>
+  </div>
+  <div class="fbot">
+    <span>© 2024 EC価格モニター All Rights Reserved.</span>
+    <span style="color:rgba(255,255,255,.3)">プライバシーポリシー</span>
+  </div>
+</footer>
+
+<div class="float-cta"><a href="#cta">📊 無料相談を申し込む（完全無料）</a></div>
+
+<script>
+const secs=document.querySelectorAll('section[id]');
+const nas=document.querySelectorAll('nav a[href^="#"]');
+window.addEventListener('scroll',()=>{
+  let cur='';
+  secs.forEach(s=>{if(scrollY>=s.offsetTop-80)cur=s.id;});
+  nas.forEach(a=>{a.style.color=a.getAttribute('href')==='#'+cur?'#fff':'';});
+},{passive:true});
+</script>
+</body>
+</html>
